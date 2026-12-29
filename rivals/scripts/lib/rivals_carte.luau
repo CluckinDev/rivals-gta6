@@ -8,9 +8,10 @@ local Rules = require("rivals_rules")
 
 local CATEGORIE = "rivals"
 local POINT = 0x85C4987B -- BLIP_STYLE_WAYPOINT : visible à tous les zooms
--- La cible du jeu (« blip_npc_target »), en blanc, sans fond.
-local STYLE = { parent = POINT, sprite = vise.joaat("blip_npc_target"), sprite_color = 0xFFFFFF, size = 1.25 }
--- Blanc demandé dans le type : la teinte nommée posée après coup (COLOR_WHITE) ne prend pas, l'icône sort turquoise (vu le 28/12).
+-- Icône du jeu choisie le 29/12 : la silhouette à tête de mort, blanche à contour noir ; la même pour tous les gangs.
+local ICONE = vise.joaat("blip_ambient_activity_shooting_range_undead")
+local STYLE = { parent = POINT, sprite = ICONE, sprite_color = 0xFFFFFF, size = 1.25 }
+-- Couleur demandée dans le type : la teinte nommée posée après coup (COLOR_WHITE) ne prend pas, l'icône sort turquoise (vu le 28/12).
 local SECOURS = { -- si le jeu refuse cette icône : la maison du jeu, à ses couleurs
     parent = 0xFA79D23F, -- BLIP_STYLE_SAFEHOUSE : visible à tous les zooms
     sprite = 0x9386A142, -- BLIP_HOUSE

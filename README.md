@@ -34,7 +34,7 @@ To know which save is loaded, the mod reads the names in the game's save folder 
 
 ### Linux (PengVIn)
 
-1. Download `rivals-0.29.2-pengvin.zip` from the **Releases** page.
+1. Download `rivals-0.29.10-pengvin.zip` from the **Releases** page.
 2. Extract the `rivals` folder into PengVIn's `mods` folder, usually `~/.local/share/PengVIn/mods`.
 3. Turn on VISE and Rivals in PengVIn, then restart the game.
 

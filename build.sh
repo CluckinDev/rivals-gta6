@@ -8,5 +8,5 @@ mkdir -p dist/pengvin
 cp -r rivals dist/pengvin/
 cp README.md LICENSE dist/pengvin/rivals/
 if [ -d licenses ]; then cp -r licenses dist/pengvin/rivals/; fi
-(cd dist/pengvin && zip -qrX ../rivals-0.29.2-pengvin.zip rivals)
+(cd dist/pengvin && zip -qrX ../rivals-0.29.10-pengvin.zip rivals)
 rm -rf dist/pengvin dist/vise

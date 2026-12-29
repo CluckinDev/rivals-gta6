@@ -359,6 +359,7 @@ type Suivi = {
     rendu: number?, choix: string?, signes: string, mains: number?, reveil: number, vise: number, chute: number?, abri: number?, facon: number, tenu: boolean, venu: boolean, groupe: number?, assis: number?, -- rendu : il a levé les mains ; choix : ce que vous en avez fait
     bourse: boolean?, -- l'argent a été mis dans ses poches
     couche: number?, tours: number?, libre: number?, hors: boolean?, -- couche : au sol sans se relever depuis ; tours : supplications demandées au sol ; libre : depuis quand on peut l'épargner ; hors : homme du rival hors d'état de nuire
+    baisse: number?, -- dernière fois que sa santé a baissé pendant que vous frappiez ou tiriez
     guet: boolean?, abattu: number?, tape: number?, -- rendu et de nouveau vulnérable ; dernier coup reçu de vous depuis
     fuite: number?, -- le prudent, blessé, a pris ses jambes à son cou
     grenades: number?, grenade_t: number, grenade_main: boolean, -- grenades : ce qu'il lui reste ; en main ou non
@@ -370,6 +371,7 @@ type Scene = {
     chef: Suivi?, amis: { Suivi }, ordre: number, en_vol: boolean,
     auto: boolean, creation: any, voiture: string?, echecs: number, occupes: number, arret: number,
     rapproches: number, but: { number }, trace: number, -- but : où va la voiture
+    cherche: number?, sorties: number?, -- chez lui : secondes passées tout près sans aucune vue sur lui ; fois où on l'a ressorti
     places: number, poste: { activite: boolean, dedans: boolean }?, -- poste : la place d'un homme du gang, reprise par le rival
     refus: { [string]: number }?, maison: Rules.Repaire?, vu: number, -- maison : rencontre chez lui ; vu : secondes passées sous ses yeux
     pilote: Suivi?, chasse: number?, freine: number?, annonce: boolean?, -- poursuite : qui conduit, depuis quand, depuis quand vous êtes à pied
@@ -973,7 +975,20 @@ local function mesurer(s: Suivi, ped: string, x: number, y: number, z: number)
     if ex ~= nil then
         s.dist = math.sqrt((ex - x) ^ 2 + (ey - y) ^ 2 + (ez - z) ^ 2)
     end
+    local avant = s.sante
     s.sante = sante(s.h) or s.sante
+    -- Le jeu ne dit plus toujours que le coup vient de vous (29/12 : à terre sous vos poings, jamais rendu). Sa santé qui baisse
+    -- pendant que vous frappez, ou sa chute à portée de main, le disent aussi.
+    if s.p ~= nil and s.pret and s.dist < 60 and etat.t - dernier_coup < 1.5
+        and (s.sante < avant or s.rendu == nil and s.dist < 4 and a_terre(s.h)) then
+        if s.sante < avant then
+            s.baisse = etat.t
+        end
+        if not s.blesse then
+            s.blesse = true
+            log("blessé par vous : vu à sa santé")
+        end
+    end
     if s.sante < PLANCHER and s.pret and s.p ~= nil and s.epargne == nil and s.abattu == nil and compte_pour_vous(s) and aux_poings(ped) then
         if s.sante <= SANTE_A_TERRE then
             log(string.format("assommé aux poings, santé %d : il reste en vie", s.sante))
@@ -1394,7 +1409,13 @@ local function place_chez_lui(d: Rules.Repaire, x: number, y: number, essai: num
         return nil, 0, 0, "écart"
     elseif loin < 30 ^ 2 then
         return nil, 0, 0, "près"
-    elseif not (essai > 20 and loin > 70 ^ 2) and vrai("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", px, py, pz + 1, 2) then
+    end
+    -- Jamais dans un bâtiment : certains n'ont pas d'entrée, et le rival y restait enfermé (Nova Auto Junkyard, 29/12).
+    local oki, piece = appel("INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", px, py, pz + 1)
+    if oki and type(piece) == "number" and piece ~= 0 and piece ~= -1 then
+        return nil, 0, 0, "intérieur"
+    end
+    if not (essai > 20 and loin > 70 ^ 2) and vrai("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", px, py, pz + 1, 2) then
         return nil, 0, 0, "vue"
     end
     return px, py, pz, nil
@@ -1757,6 +1778,43 @@ local function voit(s: Suivi, ped: string, portee: number): boolean
     return not (okl and degage == false)
 end
 
+-- Enfermé dans un endroit sans entrée : vous tournez autour et rien ne le montre jamais. Lui et ses hommes sont remis dehors, hors de votre vue.
+local ENFERME = 25 -- s à moins de 30 m sans la moindre vue sur lui
+local function ressortir(sc: Scene, ped: string): boolean
+    local c, m = sc.chef, sc.maison
+    if c == nil or m == nil or c.fini or (sc.sorties or 0) >= 3 then
+        return false
+    end
+    if vrai("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY", "h,h,b,b->b", ped, c.h, true, true) then
+        sc.cherche = -1e6 -- vu une fois : on peut l'atteindre
+    elseif c.dist < 30 then
+        sc.cherche = (sc.cherche or 0) + 1
+    end
+    if (sc.cherche or 0) < ENFERME then
+        return false
+    end
+    local x, y = position(ped)
+    if x == nil then
+        return false
+    end
+    sc.places += 1
+    local px, py, pz = place_chez_lui(m, x, y, sc.places)
+    if px == nil then
+        return false -- on réessaie à la seconde suivante
+    end
+    sc.cherche, sc.sorties, sc.poste = 0, (sc.sorties or 0) + 1, nil
+    lieu = { px, py, pz }
+    for i, s in equipage(sc) do
+        if not s.fini and existe(s.h) then
+            NpcDirector.clear_tasks(s.h)
+            appel("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", s.h, px + (i - 1) * 1.2, py, pz + 1, false, false, false, 0.0)
+            flaner(sc, s)
+        end
+    end
+    log("introuvable chez lui : remis dehors avec ses hommes")
+    return true
+end
+
 local function surveiller(sc: Scene, ped: string)
     local alerte = false
     local pres = 1e6
@@ -1789,6 +1847,9 @@ local function surveiller(sc: Scene, ped: string)
         end
     else
         sc.vu = 0
+    end
+    if ressortir(sc, ped) then
+        return
     end
     if (sc.chef :: Suivi).fini then
         -- Abattu avant d'avoir rien vu : ses hommes, eux, réagissent.
@@ -2220,7 +2281,8 @@ local function abattre(s: Suivi, ped: string): boolean
     end
     if s.abattu == nil then
         if etat.t - dernier_tir > 1
-            or not vrai("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", s.h, ped, true, true)
+            or not (s.baisse ~= nil and s.baisse > (s.rendu :: number) and etat.t - s.baisse < 1
+                or vrai("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", s.h, ped, true, true))
             or not (s.sante <= SANTE_A_TERRE or a_terre(s.h) or vrai("PED::IS_PED_INCAPACITATED", "h->b", s.h)) then
             return false
         end
@@ -2240,6 +2302,18 @@ local function reveiller(s: Suivi)
     log("K.O. : on le réveille")
     appel("PED::SET_PED_CAN_BE_INCAPACITATED", "h,b->", s.h, false)
     appel("PED::_REMOVE_KNOCKED_OUT_STATE", "h->", s.h)
+    -- Il restait évanoui à chaque essai : 50 points, 100 points, tâche ordinaire effacée, rien n'y faisait (Zanmi, Piman, 29/12).
+    -- Dès le deuxième essai, on lui rend assez de santé et on coupe net l'évanouissement, qui est une tâche du jeu.
+    if (s.tours or 0) >= 2 and vrai("PED::IS_PED_INCAPACITATED", "h->b", s.h) then
+        local assez = math.max(SANTE_RENDU, math.floor(sante_max(s.h) * 0.6))
+        if s.sante < assez then
+            appel("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", s.h, assez, "0x0000000000000000", "0x0000000000000000", false, false)
+            s.sante = assez
+        end
+        NpcDirector.clear_tasks(s.h, true)
+        log(string.format("évanouissement coupé : santé %d, encore évanoui %s", s.sante,
+            tostring(vrai("PED::IS_PED_INCAPACITATED", "h->b", s.h))))
+    end
 end
 
 -- Tombé pour de bon, et pas seulement bousculé.
@@ -2327,6 +2401,7 @@ local function suivre_redditions(ped: string)
                 end
                 if s.sante > SANTE_RENDU then
                     appel("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", s.h, SANTE_RENDU, "0x0000000000000000", "0x0000000000000000", false, false)
+                    s.sante = SANTE_RENDU -- cette baisse-là vient de nous
                 end
                 appel("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", s.h)
                 appel("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", s.h, true)
@@ -2704,7 +2779,7 @@ end
 
 local chrono = 0.0
 local chrono_lent = 0.0
-local chrono_carte = 0.0
+local chrono_carte = 2.0 -- la carte dès la première image : après un rechargement, elle resterait vide si on ouvre la pause
 local chrono_blip = 0.0
 local presents_vus = ""
 local chrono_visite = 0.0
