@@ -170,6 +170,22 @@ if type(relais) ~= "table" or type(relais.t) ~= "number" or math.abs(vise.time.n
 end
 local chargements = 0 -- parties chargées depuis le lancement du jeu
 
+-- Sans le module natif (Windows), personne ne dit quelle sauvegarde est chargée : une seule liste, « courant », pour toutes.
+local ATTENTE_MODULE = 20 -- secondes de jeu ; présent, le module parle toutes les 5 s
+local entendu, sans_module = false, 0.0
+local function reprendre_sans_module(dt: number)
+    if entendu or charge then
+        return
+    end
+    sans_module += dt
+    if sans_module >= ATTENTE_MODULE then
+        charge = true
+        a_reprendre = if relais ~= nil then relais.etat else Rules.reunir(Rules.relire(vise.storage.get("courant")), etat)
+        relais = nil
+        log("pas de module : une seule liste de rivaux pour toutes les sauvegardes")
+    end
+end
+
 -- PROVISOIRE (25/12) : tué ce soir-là, revenu à cause du défaut ci-dessus. Une seule fois, à retirer ensuite.
 local function corriger()
     if vise.storage.get("corrige2512") ~= nil then
@@ -212,6 +228,7 @@ local function separer(avant: any, id: string)
 end
 
 vise.events.on("rivals.saves", function(m: any)
+    entendu = true
     Rules.SURVOL = m.card == true
     -- Si une partie vient d'être chargée, c'est elle qu'un enregistrement immédiat concerne.
     local r = saves.message(m, if a_reprendre ~= nil then Rules.relire(a_reprendre) else etat)
@@ -2811,6 +2828,7 @@ vise.on_tick(function(dt: number)
         end
         moi, mort = ped, false
     end
+    reprendre_sans_module(dt)
     if a_reprendre ~= nil then
         abandonner("partie chargée")
         avis, depit = nil, nil

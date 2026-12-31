@@ -20,7 +20,7 @@ The rules, names and nicknames are adapted from [Perpetuity](https://github.com/
 - The map is your file on them: hover over their icon to see what you know.
 - A beaten rival gives up, hands raised. The game's own actions let you spare or humiliate them, and your Criminal Profile follows.
 - The same rival keeps the same face, hair and clothes.
-- Each game save has its own rivals. Nothing happens during missions.
+- Each game save has its own rivals (on Linux). Nothing happens during missions.
 
 To know which save is loaded, the mod reads the names in the game's save folder and PengVIn's own log. It never writes there and sends nothing anywhere.
 
@@ -28,19 +28,33 @@ To know which save is loaded, the mod reads the names in the game's save folder 
 
 - GTA VI **1.0.2.1**. Other versions are not supported.
 - [VISE](https://github.com/letilav0/VISE). Developed with a lightly modified 0.9.5, and not tested yet with the standard version.
-- Linux with **PengVIn**.
+- Linux with **PengVIn**. For Windows, see below.
 
 ## Install
 
 ### Linux (PengVIn)
 
-1. Download `rivals-0.29.10-pengvin.zip` from the **Releases** page.
+1. Download `rivals-0.29.11-pengvin.zip` from the **Releases** page.
 2. Extract the `rivals` folder into PengVIn's `mods` folder, usually `~/.local/share/PengVIn/mods`.
 3. Turn on VISE and Rivals in PengVIn, then restart the game.
 
 ### Windows
 
-Not supported for now. Part of this mod is a native Linux module, and it would need a Windows version of that module.
+**Experimental: not tested yet.** The rivals themselves are made of VISE scripts, and VISE runs on Windows, so they should work. A small part of the mod is a native Linux module, and these things need it:
+
+| | Windows |
+|---|---|
+| Rivals: how they appear, fight, give up, level up and come back | Should work |
+| Their look, their cars, the weapon that keeps their name | Should work |
+| Rivals remembered after you quit the game | Should work, but with **one list shared by all your game saves** |
+| Their name when you aim at them | The game's own "Stranger" stays |
+| "Spare" on a rival who gives up | The game's own "Greet" stays, and does the same thing |
+| Your file on them when you hover over the map icon | Shorter |
+
+1. Download `rivals-0.29.11-vise-scripts.zip` from the **Releases** page.
+2. Extract it into the folder that already holds VISE's `scripts` folder, and let the folders merge.
+
+If you try it on Windows, please open an issue to say how it went.
 
 ## Settings
 
